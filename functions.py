@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Dante Edmiston. All rights reserved.
 def ensure_multiprocessing_safe():
     """Ensure multiprocessing is safely initialized for macOS/Windows and GUI usage."""
     import multiprocessing as mp
