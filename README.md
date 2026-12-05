@@ -110,3 +110,13 @@ print(hyp.timestamp["segment"])                   # [{'start','end','segment'}]
 Parakeet models (~1 GB GGUFs) are cached under `models/` (by default a symlink
 to the StreamAngel model cache; override with `PODANGEL_MODELS`). The Whisper
 backend downloads OpenAI checkpoints to `~/.cache/whisper` as before.
+
+## Licensing
+
+PodAngel is **proprietary** — Copyright (c) 2026 Dante Edmiston, All Rights
+Reserved (see [LICENSE](LICENSE)).
+
+Licensing history (recorded 2026-12-05, owner decision): versions published
+before that date were released under CC0 1.0 and remain under CC0 for copies
+already distributed — those releases are not revoked. Everything from the
+license-change commit forward is proprietary, All Rights Reserved.
