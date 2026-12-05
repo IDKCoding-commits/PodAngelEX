@@ -26,6 +26,10 @@ MODEL_VRAM_REQUIREMENTS = {
 }
 MODEL_OPTIONS = ["tiny", "base", "small", "medium", "large", "turbo"]
 
+# ASR backend selection: "auto" (default) picks Parakeet when a GPU is
+# present, otherwise Whisper; "whisper" and "parakeet" force one backend.
+ASR_ENGINE_OPTIONS = ["auto", "whisper", "parakeet"]
+
 DEFAULT_CONFIG = {
     "file_path": str(PROJECT_ROOT),
     "i": 0.5,
@@ -37,9 +41,10 @@ DEFAULT_CONFIG = {
     "th": 0.5,
     "worker_count": "1",
     "device_preference": "auto",
+    "asr_engine": "auto",
 }
 CONFIG_ORDER = ["file_path", "i", "id", "model_size", "o", "st", "t", "th",
-                "worker_count", "device_preference"]
+                "worker_count", "device_preference", "asr_engine"]
 
 
 # Used to read specifically config

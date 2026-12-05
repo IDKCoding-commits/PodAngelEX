@@ -220,6 +220,7 @@ class SettingsEntry(ctk.CTkFrame):
             "worker_count": self.field_widgets["worker_count"].get().strip() or DEFAULT_CONFIG["worker_count"],
             "model_size": self.field_widgets["model_size"].get() or DEFAULT_CONFIG["model_size"],
             "device_preference": "auto" if pref_value == 1 else "cpu",
+            "asr_engine": self._config_data.get("asr_engine", DEFAULT_CONFIG["asr_engine"]),
         }
         for key in ["t", "st", "o", "th", "i", "id"]:
             raw = self.field_widgets[key].get().strip()

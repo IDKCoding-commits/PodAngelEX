@@ -2,8 +2,9 @@
 """Processing pipeline: worker pool, transcription, cleaning and muting.
 
 Split from the old functions.py (pipeline concern). The Whisper worker-pool
-flow is preserved verbatim (swappable Parakeet support arrives with
-podangel.asr in the next step).
+flow is preserved verbatim; the ASR backend is now swappable through
+:mod:`podangel.asr` (``asr_engine`` in config.json: ``auto`` picks Parakeet
+when a GPU is present, else Whisper).
 
 Import-time side effects of the old module (signal handlers, atexit) are now
 explicit: entry points call :func:`install_signal_handlers` and
@@ -18,7 +19,7 @@ import sys
 import time
 from pathlib import Path
 
-from podangel import PROJECT_ROOT, state
+from podangel import PROJECT_ROOT, asr, state
 from podangel.audio import mute_words
 from podangel.cleaning import audio_cleaner, load_detoxify
 from podangel.hardware import (
@@ -34,6 +35,10 @@ worker_model = None
 global_pool = None
 shutdown_in_progress = False
 
+# ASR backend active in this process ('whisper' or 'parakeet'); set by
+# worker_initializer inside pool workers and by run_program in-process.
+_BACKEND = 'whisper'
+
 
 def ensure_multiprocessing_safe():
     """Ensure multiprocessing is safely initialized for macOS/Windows and GUI usage."""
@@ -46,8 +51,17 @@ def ensure_multiprocessing_safe():
 
 
 # Initializes the worker model to be used later
-def worker_initializer(model_size: str, device: str = 'cpu', worker_type: str = 'cpu') -> None:
-    global worker_model
+def worker_initializer(model_size: str, device: str = 'cpu', worker_type: str = 'cpu',
+                       backend: str = 'whisper') -> None:
+    global worker_model, _BACKEND
+    _BACKEND = backend
+
+    if backend == 'parakeet':
+        # The Parakeet engines (parakeet.cpp / nemo-speech / transformers) run
+        # as external processes managed by podangel.asr; nothing to load here.
+        print(f"Parakeet ASR backend active (out-of-process engine, worker type: {worker_type})")
+        worker_model = None
+        return
 
     # For GPU workers, check memory before loading
     if device != 'cpu' and worker_type == 'gpu':
@@ -133,6 +147,10 @@ def process_file(filename: str, input_path: str) -> dict:
     # Monitor GPU memory at start of processing
     monitor_gpu_memory_during_processing()
 
+    if _BACKEND == 'parakeet':
+        hyp = asr.transcribe_file(file_path, backend='parakeet')
+        return asr.hypothesis_to_pipeline_dict(hyp)
+
     import whisper_timestamped
     try:
         transcribed_file = whisper_timestamped.transcribe(worker_model, file_path)
@@ -198,6 +216,24 @@ def install_signal_handlers():
         pass
 
 
+def _select_backend_and_workers(config_dict: dict, worker_counts: int, device: str):
+    """Resolve the ASR backend and the worker configuration for it."""
+    backend = asr.select_backend(config_dict.get("asr_engine", "auto"))
+    if backend == 'parakeet':
+        # Parakeet runs out-of-process and manages the GPU itself; the pool
+        # workers only drive subprocesses, so whisper VRAM sizing is skipped.
+        worker_config = {
+            'gpu_workers': 0,
+            'cpu_workers': max(1, min(worker_counts, multiprocessing.cpu_count())),
+            'device': device,
+            'reason': 'Parakeet backend: engines run out-of-process (GPU handled by parakeet-cli/nemo-speech)',
+        }
+    else:
+        worker_config = determine_optimal_worker_config(
+            config_dict["model_size"], config_dict.get("device_preference", "auto"), worker_counts)
+    return backend, worker_config
+
+
 def _prepare_run(config_dict: dict, script_dir: Path, log):
     """Shared setup for run_program / run_program_gui. Returns a context dict."""
     model_size = config_dict["model_size"]
@@ -228,7 +264,8 @@ def _prepare_run(config_dict: dict, script_dir: Path, log):
     # Load Detoxify (untouched: same model and device-fallback behaviour)
     load_detoxify(device=device, log=log)
 
-    worker_config = determine_optimal_worker_config(model_size, device_preference, worker_counts)
+    backend, worker_config = _select_backend_and_workers(config_dict, worker_counts, device)
+    log(f"ASR backend: {backend}")
 
     return {
         'model_size': model_size,
@@ -236,6 +273,7 @@ def _prepare_run(config_dict: dict, script_dir: Path, log):
         'thresholds': thresholds,
         'device': device,
         'bad_words': bad_words,
+        'backend': backend,
         'worker_config': worker_config,
     }
 
@@ -246,6 +284,7 @@ def run_program(config_dict: dict, script_dir: Path) -> list | None:
     ctx = _prepare_run(config_dict, script_dir, print)
     thresholds = ctx['thresholds']
     bad_words = ctx['bad_words']
+    backend = ctx['backend']
     worker_config = ctx['worker_config']
 
     input_path = os.path.join(ctx['path'], 'Input')
@@ -284,7 +323,7 @@ def run_program(config_dict: dict, script_dir: Path) -> list | None:
         # Create worker pool with optimal configuration
         worker_type = 'gpu' if worker_config['gpu_workers'] > 0 else 'cpu'
         with multiprocessing.Pool(processes=total_workers, initializer=worker_initializer,
-                                  initargs=(ctx['model_size'], device, worker_type)) as pool:
+                                  initargs=(ctx['model_size'], device, worker_type, backend)) as pool:
             global_pool = pool
 
             job_to_filename = {}
@@ -376,6 +415,7 @@ def run_program_gui(config_dict: dict, script_dir: Path, status_callback=None, p
     ctx = _prepare_run(config_dict, script_dir, log)
     thresholds = ctx['thresholds']
     bad_words = ctx['bad_words']
+    backend = ctx['backend']
     worker_config = ctx['worker_config']
 
     input_path = str(PROJECT_ROOT / "Input")
@@ -409,7 +449,7 @@ def run_program_gui(config_dict: dict, script_dir: Path, status_callback=None, p
         # Create worker pool with optimal configuration
         worker_type = 'gpu' if worker_config['gpu_workers'] > 0 else 'cpu'
         with multiprocessing.Pool(processes=total_workers, initializer=worker_initializer,
-                                  initargs=(ctx['model_size'], device, worker_type)) as pool:
+                                  initargs=(ctx['model_size'], device, worker_type, backend)) as pool:
             global_pool = pool
 
             job_to_filename = {}

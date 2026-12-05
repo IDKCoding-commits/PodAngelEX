@@ -56,3 +56,57 @@ CC0 1.0 Universal - Public Domain
 
 I used some AI to help debug the code, provide commit messages on Github, and to organize the files for package uploading. When building the GUI, I tried my best to keep as much work original as possible, but at a few points, I had an agent lend a hand.
 
+
+## Project layout (2026-12 refactor)
+
+The old 2818-line `functions.py` monolith was split into the headless-safe
+`podangel` package; all GUI code now lives only in `gui.py`, and every import
+is explicit (no more `from functions import *`).
+
+| Path | Role |
+|---|---|
+| `main.py` | CLI entry point (menu: configure / run / exit) |
+| `gui.py` | All customtkinter GUI code |
+| `podangel/config.py` | `config.json` handling (incl. restored `read_config`) |
+| `podangel/hardware.py` | GPU / device detection (torch optional) |
+| `podangel/state.py` | shared app state + Input-queue cleanup |
+| `podangel/search.py` | iTunes catalog + RSS feed parsing |
+| `podangel/library.py` | `library.json` persistence |
+| `podangel/audio.py` | ffprobe/ffmpeg duration + mute/cut |
+| `podangel/cleaning.py` | Detoxify toxicity filtering (logic untouched) |
+| `podangel/asr.py` | engine-agnostic ASR core (ported from StreamAngel's `nemo_speech_rocm.py`) + Whisper backend |
+| `podangel/parakeet_transformers.py` | optional `transformers` engine helper |
+| `podangel/cli.py` | interactive config menu |
+| `podangel/pipeline.py` | worker pool: transcribe → clean → mute |
+
+### Speech recognition (swappable Whisper / Parakeet)
+
+`"asr_engine"` in `config.json` selects the backend:
+
+- `"auto"` (default): **Parakeet** (parakeet.cpp / NeMo-Speech.cpp on the GPU)
+  when a GPU and an engine binary are present, otherwise **Whisper**
+  (whisper-timestamped).
+- `"parakeet"` / `"whisper"`: force one backend.
+
+The ASR core is Python-stdlib only and headless-safe (imports with no DISPLAY
+and no GUI libraries installed):
+
+```bash
+python3 podangel/asr.py doctor                        # detected engines + GPU
+python3 podangel/asr.py transcribe audio.wav -f json  # text + word timestamps
+```
+
+From Python, both backends emit word-level **and** segment-level timestamps
+through the same `Hypothesis` contract:
+
+```python
+from podangel import asr
+hyp = asr.transcribe_file("audio.wav")            # backend="auto"
+print(hyp.text)
+print(hyp.timestamp["word"])                      # [{'word','start','end','confidence'}]
+print(hyp.timestamp["segment"])                   # [{'start','end','segment'}]
+```
+
+Parakeet models (~1 GB GGUFs) are cached under `models/` (by default a symlink
+to the StreamAngel model cache; override with `PODANGEL_MODELS`). The Whisper
+backend downloads OpenAI checkpoints to `~/.cache/whisper` as before.

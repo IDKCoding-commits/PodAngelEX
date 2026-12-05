@@ -69,6 +69,7 @@ def config_menu(script_dir: Path) -> None:
         "worker_count": "1",
         "model_size": "small",
         "device_preference": "auto",
+        "asr_engine": "auto",
         "t": 0.5, "st": 0.5, "o": 0.5, "th": 0.5, "i": 0.5, "id": 0.5
     }
 
@@ -116,6 +117,14 @@ def config_menu(script_dir: Path) -> None:
             break
         else:
             print("Please enter Y or n")
+
+    while True:
+        asr_engine = input("\nASR backend — auto (Parakeet on GPU, else Whisper), whisper, or parakeet (auto): ").lower().strip()
+        if asr_engine in ["", "auto", "whisper", "parakeet"]:
+            config_data["asr_engine"] = asr_engine or "auto"
+            break
+        else:
+            print("Please enter auto, whisper, or parakeet")
 
     if input("\nConfigure toxicity thresholds? (y/N): ").lower().strip() == "y":
         print("\nSet thresholds (category-value, e.g., st-0.5):\n"
