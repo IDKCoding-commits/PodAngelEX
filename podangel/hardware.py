@@ -37,24 +37,33 @@ def detect_gpu_and_device(device_preference: str = "auto"):
     gpu_type = 'none'
     gpu_desc = 'CPU'
 
-    # Check for NVIDIA CUDA
-    if torch.cuda.is_available():
+    # Check for AMD ROCm or NVIDIA CUDA (ROCm PyTorch exposes torch.cuda + torch.version.hip)
+    is_rocm = torch.cuda.is_available() and bool(getattr(getattr(torch, "version", None), "hip", None))
+    if is_rocm:
+        gpu_available = True
+        gpu_type = 'amd'
+        try:
+            gpu_name = torch.cuda.get_device_name(0)
+            gpu_desc = f'AMD GPU (ROCm): {gpu_name}'
+        except Exception:
+            gpu_desc = 'AMD GPU (ROCm)'
+    elif torch.cuda.is_available():
         gpu_available = True
         gpu_type = 'nvidia'
         try:
             gpu_name = torch.cuda.get_device_name(0)
             gpu_desc = f'NVIDIA GPU: {gpu_name}'
-        except:
+        except Exception:
             gpu_desc = 'NVIDIA GPU (Unknown model)'
 
-    # Check for AMD ROCm (only if CUDA not available)
+    # Legacy PyTorch ROCm builds that expose torch.hip instead of torch.cuda
     elif hasattr(torch, 'hip') and torch.hip.is_available():
         gpu_available = True
         gpu_type = 'amd'
         try:
             gpu_name = torch.hip.get_device_name(0)
             gpu_desc = f'AMD GPU (ROCm): {gpu_name}'
-        except:
+        except Exception:
             gpu_desc = 'AMD GPU (ROCm)'
 
     # Check for Apple MPS (only if others not available)

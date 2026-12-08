@@ -1,3 +1,6 @@
+# Core Python dependencies for PodAngelEX
+# Optional GPU Parakeet backend uses external parakeet-cli / nemo-speech binaries
+# (or transformers/torch, already installed via detoxify).
 whisper_timestamped
 ffmpeg-python
 imageio-ffmpeg

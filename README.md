@@ -50,7 +50,7 @@ Side note: I do realize there are a few warnings that show up, at least on Mac. 
 
 ## License
 
-CC0 1.0 Universal - Public Domain
+Proprietary — Copyright (c) 2026 Dante Edmiston, All Rights Reserved. See [Licensing](#licensing) and [LICENSE](LICENSE).
 
 ## AI Declaration
 
@@ -84,8 +84,8 @@ is explicit (no more `from functions import *`).
 `"asr_engine"` in `config.json` selects the backend:
 
 - `"auto"` (default): **Parakeet** (parakeet.cpp / NeMo-Speech.cpp on the GPU)
-  when a GPU and an engine binary are present, otherwise **Whisper**
-  (whisper-timestamped).
+  when a GPU (AMD ROCm, NVIDIA CUDA, or macOS Metal) and an engine binary are
+  present, otherwise **Whisper** (whisper-timestamped).
 - `"parakeet"` / `"whisper"`: force one backend.
 
 The ASR core is Python-stdlib only and headless-safe (imports with no DISPLAY

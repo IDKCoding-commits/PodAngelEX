@@ -132,6 +132,8 @@ def worker_initializer(model_size: str, device: str = 'cpu', worker_type: str = 
 def _torch_hip_available() -> bool:
     try:
         import torch
+        if torch.cuda.is_available() and getattr(getattr(torch, "version", None), "hip", None):
+            return True
         return hasattr(torch, 'hip') and torch.hip.is_available()
     except Exception:
         return False

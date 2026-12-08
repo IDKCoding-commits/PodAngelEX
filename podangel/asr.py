@@ -774,6 +774,23 @@ def _gpu_report() -> list[str]:
                     notes.append("ROCm archs: " + ", ".join(sorted(set(archs))))
             except Exception:  # noqa: BLE001
                 pass
+    if sys.platform == "darwin":
+        if shutil.which("system_profiler"):
+            try:
+                out = subprocess.run(
+                    ["system_profiler", "SPDisplaysDataType"],
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                ).stdout
+                if "metal" in out.lower():
+                    chips = re.findall(r"Chipset Model:\s*(.+)", out)
+                    chip_desc = ", ".join(c.strip() for c in chips if c.strip())
+                    notes.append(f"Metal: {chip_desc}" if chip_desc else "Metal GPU present")
+            except Exception:  # noqa: BLE001
+                pass
+        if not notes and platform.machine().lower() in ("arm64", "aarch64"):
+            notes.append(f"Metal: Apple Silicon ({platform.machine()})")
     if shutil.which("nvidia-smi"):
         try:
             out = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True, timeout=20).stdout
@@ -946,9 +963,24 @@ WHISPER_MODEL_CACHE: dict[tuple[str, str], Any] = {}
 
 
 def gpu_present() -> bool:
-    """Cheap stdlib-only GPU probe: ROCm /dev/kfd or a responding nvidia-smi."""
+    """Cheap stdlib-only GPU probe: ROCm /dev/kfd, macOS Metal, or nvidia-smi."""
     if Path("/dev/kfd").exists():
         return True
+    if sys.platform == "darwin":
+        if platform.machine().lower() in ("arm64", "aarch64"):
+            return True
+        if shutil.which("system_profiler"):
+            try:
+                out = subprocess.run(
+                    ["system_profiler", "SPDisplaysDataType"],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                ).stdout
+                if "metal" in out.lower():
+                    return True
+            except Exception:  # noqa: BLE001
+                pass
     if shutil.which("nvidia-smi"):
         try:
             out = subprocess.run(["nvidia-smi", "-L"], capture_output=True,
