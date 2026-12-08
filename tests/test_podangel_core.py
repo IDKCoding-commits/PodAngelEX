@@ -125,8 +125,11 @@ class TestPublicReadiness(unittest.TestCase):
             check=True,
         )
         secret_pat = re.compile(r"(/home/dante\b|/home/dantes\b|192\.168\.|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,})")
+        this_file = Path(__file__).resolve()
         for rel in res.stdout.splitlines():
             p = REPO_ROOT / rel
+            if p.resolve() == this_file:
+                continue
             if not p.is_file() or p.suffix in {".pkl", ".png", ".jpg", ".wav", ".mp3"}:
                 continue
             content = p.read_text(encoding="utf-8", errors="ignore")
