@@ -1,3 +1,31 @@
-Output/*
+# Python caches and build artefacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+
+# Virtualenvs
+.venv/
+venv/
+podvenv/
+
+# Model blobs (fetched at first use, hundreds of MB)
+models
+models/
+*.gguf
+*.safetensors
+*.part
+
+# Runtime folders, local config, and large media
+Input/
+Output/
 config.json
 library.json
+*.mp3
+*.mp4
+*.wav
+*.m4a
+*.aac
+*.flac
+*.ogg
+*.opus
