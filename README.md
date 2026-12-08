@@ -24,6 +24,13 @@ I made PodAngel with the intent of being highly configurable. You can configure:
 
     3. File paths. You can set a file path if you'd like to move PodAngel's 'workspace'. This will move every file/folder that PodAngel relies on to that new path, so if you change it, maybe put it in a fresh folder. 
 
+## Requirements
+
+- **Python 3.10+** (uses PEP 604 `X | Y` union type annotations; tested on Python 3.14)
+- **FFmpeg** (`ffmpeg` and `ffprobe` available on `PATH`)
+- **Python packages**: `pip install -r utils.txt`
+- **Optional (GPU Parakeet ASR)**: `parakeet-cli` (`parakeet.cpp`) or `nemo-speech` (`NeMo-Speech.cpp`) on `PATH`; Parakeet GGUF models auto-download on first run, and without a GPU/binary PodAngelEX falls back to Whisper.
+
 # Install and Run CLI
 
 To get started, just:
